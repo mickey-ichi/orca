@@ -18,9 +18,9 @@ import type { HostPairingIdentity } from './pairing/host-pairing-identity'
 import type { RuntimeMetadataPublication } from './runtime-metadata-publication'
 import {
   formatWsEndpoint,
-  WS_BIND_HOST_ALL_INTERFACES,
   WS_BIND_HOST_LOOPBACK
 } from './runtime-rpc-pairing-types'
+import { findTailnetBindHost, tailnetOrLoopbackBindHost } from './tailnet-bind-host'
 
 type ServingWebSocket = { transport: WebSocketTransport; endpoint: string }
 
@@ -100,7 +100,7 @@ export class WebSocketListener {
 
   // Advertise addresses the widened listener will answer, not its current loopback bind.
   get exposureBindHost(): string {
-    return this.options.pinnedBindHost ?? WS_BIND_HOST_ALL_INTERFACES
+    return this.options.pinnedBindHost ?? tailnetOrLoopbackBindHost()
   }
 
   // The host the listener answers on right now, before any widening; null until it starts.
@@ -114,23 +114,26 @@ export class WebSocketListener {
     if (this.options.pinnedBindHost) {
       return
     }
-    if (
-      !this.options.enableWebSocket ||
-      this.stopping ||
-      this.boundHost === WS_BIND_HOST_ALL_INTERFACES
-    ) {
+    if (!this.options.enableWebSocket || this.stopping) {
+      return
+    }
+    const tailnetHost = findTailnetBindHost()
+    if (!tailnetHost) {
+      throw new Error('Tailscale is not connected on this computer. Turn it on, then pair again.')
+    }
+    if (this.boundHost === tailnetHost) {
       return
     }
     // Coalesce pairing rebinds or competing stop/start races can strand the listener on another port.
     if (!this.exposure) {
-      this.exposure = this.widen().finally(() => {
+      this.exposure = this.widen(tailnetHost).finally(() => {
         this.exposure = null
       })
     }
     return this.exposure
   }
 
-  private async widen(): Promise<void> {
+  private async widen(tailnetHost: string): Promise<void> {
     const serving = this.host.transports.findWebSocket()
     if (!serving) {
       return
@@ -143,7 +146,7 @@ export class WebSocketListener {
       this.detachFromSockets?.()
       await current.stop()
       widened = await this.listen({
-        host: WS_BIND_HOST_ALL_INTERFACES,
+        host: tailnetHost,
         port: previousPort,
         preferPinnedPort: true
       })
@@ -213,13 +216,35 @@ export class WebSocketListener {
       return this.options.pinnedBindHost
     }
     if (this.options.exposeNetworkByDefault) {
-      return WS_BIND_HOST_ALL_INTERFACES
+      return tailnetOrLoopbackBindHost()
     }
     const hasConnectedNetworkDevice =
       this.host.identity.deviceRegistry
         ?.listDevices()
         .some((device) => device.lastSeenAt > 0 && device.pairingReach === 'network') ?? false
-    return hasConnectedNetworkDevice ? WS_BIND_HOST_ALL_INTERFACES : WS_BIND_HOST_LOOPBACK
+    if (!hasConnectedNetworkDevice) {
+      return WS_BIND_HOST_LOOPBACK
+    }
+    const host = tailnetOrLoopbackBindHost()
+    if (host === WS_BIND_HOST_LOOPBACK) {
+      this.exposeOnceTailnetIsUp()
+    }
+    return host
+  }
+
+  // Orca can start before Tailscale at login; paired phones must still find it afterwards.
+  private exposeOnceTailnetIsUp(): void {
+    const timer = setInterval(() => {
+      if (this.stopping) {
+        clearInterval(timer)
+      } else if (findTailnetBindHost()) {
+        clearInterval(timer)
+        this.ensureNetworkExposure().catch((error) =>
+          console.error('[runtime] Could not open the tailnet listener:', error)
+        )
+      }
+    }, 15_000)
+    timer.unref()
   }
 
   // Share WS construction/wiring between startup and pairing-time rebind.

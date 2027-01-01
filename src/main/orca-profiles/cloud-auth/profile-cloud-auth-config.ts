@@ -23,7 +23,8 @@ export type OrcaCloudAuthConfig = {
 }
 
 const DEFAULT_SCOPE = 'openid profile email offline_access'
-const PRODUCTION_API_BASE_URL = 'https://login.onorca.dev'
+// Tailnet build: no Orca account, so sign-in and Relay stay unconfigured.
+const PRODUCTION_API_BASE_URL: string | null = null
 const PRODUCTION_CLIENT_ID = 'orca-desktop'
 const PRODUCTION_RELAY_DIRECTOR_URL = 'https://relay.onorca.dev'
 

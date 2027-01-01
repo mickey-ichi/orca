@@ -56,7 +56,8 @@ export function resolveTelemetryDisableEnv(): ConsentState | null {
   if (isEnvVarTruthy('ORCA_TELEMETRY_DISABLED')) {
     return { effective: 'disabled', reason: 'orca_disabled' }
   }
-  return null
+  // Tailnet build: product telemetry is always off.
+  return { effective: 'disabled', reason: 'orca_disabled' }
 }
 
 function resolveEnvOverride(): ConsentState | null {

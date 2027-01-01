@@ -1,3 +1,4 @@
+import { TAILNET_BUILD } from '#shared/private-build/tailnet-build'
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
@@ -226,7 +227,7 @@ export class UpdaterSetup {
       })
     }
 
-    if (!app.isPackaged) {
+    if (!app.isPackaged || TAILNET_BUILD) {
       return
     }
 
