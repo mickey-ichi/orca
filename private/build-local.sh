@@ -67,6 +67,8 @@ step "Cut Orca's servers" boxed node private/cut-orca-servers.mjs
 step "Packages" boxed pnpm install --frozen-lockfile
 step "Cut addresses inside packages" boxed node private/cut-orca-servers.mjs --packages
 step "Phone page packages" boxed pnpm -C mobile install --frozen-lockfile
+# macOS scans a new program on its first start; Orca's typecheck gives Bun 2 seconds and would stop the build.
+step "First start of Bun" boxed /bin/sh -c 'node_modules/.pnpm/bun@*/node_modules/bun/bin/bun.exe --version'
 step "Build" boxed pnpm run build:mac dir --arm64
 step "Check the built app" boxed node private/cut-orca-servers.mjs --check out
 
