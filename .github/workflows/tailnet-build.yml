@@ -1,0 +1,99 @@
+name: Tailnet build
+
+# Every day: take Orca's newest release into this branch, cut its servers, build the Mac app.
+# The app is only built here. Nothing installs it; that stays a choice made on the Mac.
+on:
+  schedule:
+    - cron: '17 19 * * *' # 02:17 in Vietnam
+  workflow_dispatch:
+    inputs:
+      build_anyway:
+        description: Build even when there is no new release
+        type: boolean
+        default: true
+  push:
+    branches: [private-tailnet]
+    paths: ['src/**', 'mobile/**', 'native/**', 'config/**', 'private/*.mjs', 'package.json', '.github/workflows/tailnet-build.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tailnet-build
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+      tag: ${{ steps.sync.outputs.tag }}
+      build: ${{ steps.sync.outputs.changed == 'true' || github.event_name == 'push' || inputs.build_anyway == true }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: private-tailnet
+      - id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node private/sync-upstream.mjs
+      - if: steps.sync.outputs.changed == 'true'
+        run: git push origin HEAD:private-tailnet
+      - id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Say which files need a person
+        if: failure() && steps.sync.outputs.conflicts != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.sync.outputs.tag }}
+          FILES: ${{ steps.sync.outputs.conflicts }}
+        run: |
+          title="Orca $TAG cần ghép tay"
+          if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "Bản mới và phần mình sửa trùng dòng ở: $FILES"
+          fi
+
+  mac:
+    needs: sync
+    if: needs.sync.outputs.build == 'true'
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      ORCA_TELEMETRY_DISABLED: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.sync.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Cut Orca's servers
+        run: node private/cut-orca-servers.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C mobile install --frozen-lockfile
+      - name: Test the Tailscale-only listener
+        run: node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts src/main/runtime/rpc/server/tailnet-bind-host.test.ts
+      - name: Build the app
+        run: pnpm run build:mac zip --arm64
+      - name: Check the built app for Orca addresses
+        run: node private/cut-orca-servers.mjs --check out
+      - name: Collect
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          find dist -maxdepth 1 -name '*.zip' -exec mv {} "$RUNNER_TEMP/app/" \;
+          cd "$RUNNER_TEMP/app" && ls -lh && shasum -a 256 *.zip | tee SHA256.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-tailnet-${{ needs.sync.outputs.tag }}
+          path: ${{ runner.temp }}/app
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
