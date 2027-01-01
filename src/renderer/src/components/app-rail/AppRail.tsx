@@ -18,6 +18,7 @@ import { useSetupGuideProgressSnapshot } from '@/components/setup-guide/setup-gu
 import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { WORKSPACE_LIST_REGION_ID, selectAppRailAutoHide } from './app-rail-layout'
 import { AppRailFrame } from './AppRailFrame'
+import { WorkspaceHomeRailButton } from '@/workspace-home/WorkspaceHomeRailButton'
 import { trackAppRailAutoHideToggled } from './app-rail-telemetry'
 import { activateListRailItem, navigateFromRail } from './app-rail-navigation'
 import {
@@ -136,7 +137,10 @@ export function AppRail({
   // The board is a drawer off the Workspaces list, so its toggle shows under the same condition.
   const workspaceBoardShown = revealCurrentShown && workspaceBoardAvailable
   const fixedExtraSlots =
-    (activityInbox ? 1 : 0) + (revealCurrentShown ? 1 : 0) + (workspaceBoardShown ? 1 : 0)
+    1 + // Workspace
+    (activityInbox ? 1 : 0) +
+    (revealCurrentShown ? 1 : 0) +
+    (workspaceBoardShown ? 1 : 0)
   const partition = partitionAppRail(
     shownDestinations.length,
     Math.max(0, capacity - fixedExtraSlots)
@@ -146,6 +150,7 @@ export function AppRail({
   const destinationActive = (id: AppRailDestinationId): boolean => id === currentDestination
 
   const renderedItems: AppRailItemId[] = [
+    'workspaceHome',
     'workspaces',
     ...(activityInbox ? (['activity'] as const) : []),
     ...railDestinations,
@@ -235,7 +240,8 @@ export function AppRail({
   const navigationLabel = t('appRail.navigationLabel', 'App navigation')
   // The toolbar inside the landmark gets its own name so screen readers don't hear "App navigation" twice.
   const toolsLabel = t('appRail.toolsLabel', 'App tools')
-  const workspacesLabel = t('appRail.workspaces', 'Workspaces')
+  // Not "Workspaces": next to Workspace the two would read as the same place.
+  const workspacesLabel = 'Agents'
   // The list rows' labels and icons, so the rail reads the same.
   const destinationLabel = (id: AppRailDestinationId): string => {
     switch (id) {
@@ -353,6 +359,7 @@ export function AppRail({
         onFocus={handleFocus}
       >
         <div className="flex flex-col items-center gap-3.5">
+          <WorkspaceHomeRailButton tabStop={tabStopItem === 'workspaceHome'} />
           <RailItem tooltip={workspacesLabel}>
             <AppRailButton
               itemId="workspaces"

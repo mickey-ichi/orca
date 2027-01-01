@@ -72,6 +72,7 @@ step "Check the built app" boxed node private/cut-orca-servers.mjs --check out
 
 # No Apple certificate here, so the app gets a local (ad-hoc) signature; without a whole one macOS refuses to open it.
 app="$src/dist/mac-arm64/Orca.app"
+step "Name and icon" boxed /bin/zsh private/name-the-app.sh "$work_real/src/dist/mac-arm64/Orca.app" private/icon
 sign_app() {
   boxed codesign --force --deep --preserve-metadata=identifier,entitlements --sign - "$work_real/src/dist/mac-arm64/Orca.app"
   codesign --verify --deep --strict "$app"

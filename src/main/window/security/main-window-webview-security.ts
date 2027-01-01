@@ -15,6 +15,7 @@ import {
 } from '../../plugins/panels/guest-isolation/plugin-frame-guest-registry'
 import { whenBrowserHubLoaded } from '../../browser/hub/browser-hub-loader'
 import type { BrowserWebviewHostPolicy } from './browser-webview-host-policy'
+import { admitWorkspaceHome, attachWorkspaceHome } from '../../workspace-home/workspace-home-guest'
 
 // Electron forwards guest console text to the host uncapped; hundreds of MB abort the app on Windows (#75736).
 const MAX_WEBVIEW_CONSOLE_TEXT_CHARS = 64 * 1024
@@ -68,6 +69,9 @@ export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): voi
     'plugin-frame-guest-preload.js'
   )
   host.on('will-attach-webview', (event, webPreferences, params) => {
+    if (admitWorkspaceHome(event, webPreferences, params)) {
+      return
+    }
     const partition = typeof webPreferences.partition === 'string' ? webPreferences.partition : ''
     // Plugin partitions are their own rule: never a browser guest, never another plugin's origin.
     if (isPluginFramePartition(partition)) {
@@ -90,7 +94,7 @@ export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): voi
 
   host.on('did-attach-webview', (_event, guest) => {
     capForwardedConsoleText(guest)
-    if (attachPluginFrameGuest(guest, host)) {
+    if (attachWorkspaceHome(guest, host) || attachPluginFrameGuest(guest, host)) {
       return
     }
     browserPolicy?.didAttach(guest)

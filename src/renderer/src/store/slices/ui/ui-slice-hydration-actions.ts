@@ -1,3 +1,4 @@
+import { startupView } from '@/workspace-home/workspace-home-view'
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
 import type { UISlice } from './ui-slice-contract'
 import type { AppState, AppStoreGet, AppStoreSet } from '../../types'
@@ -215,7 +216,10 @@ export function createUiHydrationActions(set: AppStoreSet, _get: AppStoreGet): P
             ui.workspaceCleanup?.dismissals
           ),
           // Why: restore only on startup; on 'sync' broadcasts it would clobber the window's current per-window view.
-          activeView: source === 'sync' ? s.activeView : sanitizeHydratedActiveView(ui.activeView),
+          activeView:
+            source === 'sync'
+              ? s.activeView
+              : startupView(sanitizeHydratedActiveView(ui.activeView)),
           persistedUIReady: true
         }
         keepUnchangedHydratedFields(s, hydrated as Partial<UISlice>)

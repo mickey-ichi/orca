@@ -100,6 +100,7 @@ export type TaskPageData = {
 }
 
 export type UiViewHistory =
+  | 'workspace-home'
   | 'terminal'
   | 'settings'
   | 'tasks'
@@ -239,6 +240,8 @@ export type UISliceCore = {
   closeMobilePage: () => void
   openPluginsPage: () => void
   closePluginsPage: () => void
+  openWorkspaceHome: () => void
+  closeWorkspaceHome: () => void
   pendingRevealWorktree: PendingSidebarWorktreeReveal | null
   pendingRevealSidebarRow: PendingSidebarRowReveal | null
   revealWorktreeInSidebar: (

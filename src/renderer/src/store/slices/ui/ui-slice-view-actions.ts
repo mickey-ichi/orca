@@ -193,6 +193,15 @@ export function createUiViewActions(set: AppStoreSet, get: AppStoreGet): Partial
     closePluginsPage: () =>
       set((state) => ({
         activeView: state.previousViewBeforePlugins
+      })),
+    openWorkspaceHome: () => {
+      get().recordViewVisit('workspace-home')
+      set({ activeView: 'workspace-home' })
+    },
+    closeWorkspaceHome: () =>
+      set((state) => ({
+        activeView: 'terminal',
+        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'workspace-home')
       }))
   }
 }

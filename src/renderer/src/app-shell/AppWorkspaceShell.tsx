@@ -26,6 +26,7 @@ import Sidebar from '../components/sidebar/index'
 import { UnifiedThreads } from '../components/sidebar/threads/unified/sections'
 import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { AppRail } from '../components/app-rail/AppRail'
+import { WorkspaceHomeHost } from '@/workspace-home/WorkspaceHomeHost'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
@@ -381,6 +382,7 @@ export function AppWorkspaceShell(props: {
                         </Suspense>
                       </TerminalWorkbenchContainer>
                     ) : null}
+                    <WorkspaceHomeHost active={layout.activeView === 'workspace-home'} />
                     <Suspense fallback={null}>
                       <RecoverableRenderErrorBoundary
                         boundaryId={`page.${layout.activeView}`}
