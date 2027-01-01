@@ -11,7 +11,7 @@ Nhánh `private-tailnet` là Orca chính thức cộng phần sửa dưới đâ
 | Cổng cho điện thoại | Chỉ mở ở địa chỉ Tailscale, không mở trên Wi-Fi | `tailnet-bind-host.ts`, `websocket-listener.ts` |
 | Thống kê | Luôn tắt | `telemetry/consent.ts` |
 | Tự cập nhật | Tắt trong app | `updater-setup.ts` |
-| Quyền agent | Mặc định hỏi trước khi làm | `default-global-settings.ts`, `default-native-chat-settings.ts` |
+| Quyền agent | Mặc định Auto như Claude Lanes: việc an toàn tự làm, việc rủi ro thì chặn hoặc hỏi. Chat của agent không có Auto thì hỏi từng bước | `default-global-settings.ts`, `default-native-chat-settings.ts` |
 
 Không có thông báo đẩy khi app điện thoại đóng. Link tài liệu, tải về của Orca vẫn mở được nếu bấm vào. App vẫn gọi GitHub (danh sách plugin, phiên bản CLI của agent) và dịch vụ AI bạn dùng.
 
