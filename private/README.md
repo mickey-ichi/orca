@@ -22,9 +22,18 @@ Tắt Tailscale thì không ghép được điện thoại. Sau khi đã ghép, 
 1. Mỗi ngày `tailnet-update.yml` tìm bản Orca mới nhất **đã ra đủ 3 ngày**.
 2. `check-security.mjs` đọc bản đó mà không chạy gì trong nó: thư viện bị báo mã độc hoặc có lỗ hổng, lệnh chạy lúc cài, địa chỉ mạng mới, file nhị phân, ký tự ẩn, code đọc khoá, nới lỏng bảo vệ.
 3. Có dấu hiệu phải dừng, hoặc trùng dòng với phần mình sửa: mở issue, không ghép.
-4. Còn lại: mở một PR kèm báo cáo. **Bấm Merge mới ghép và build.**
+4. Còn lại: mở một PR kèm báo cáo. **Bấm Merge mới ghép.**
 
-Bản build nằm ở mục Actions trong 14 ngày, không tự cài vào máy. Build từ chối bản không có báo cáo trong `private/security/`.
+## Build trên máy
+
+`git pull` rồi chạy `private/build-local.sh`. Cần Node 24, Command Line Tools và 10 GB trống, không cần Xcode.
+
+- Script của Orca chạy trong vùng cách ly của macOS: không đọc được thư mục cá nhân, khoá, đăng nhập Claude hay project khác, chỉ ghi được vào `~/Library/Caches/orca-tailnet-build`. Nó vẫn có mạng để tải thư viện.
+- Rust và pnpm cũng nằm trong thư mục đó. Xoá thư mục là sạch.
+- Từ chối bản không có báo cáo đạt trong `private/security/`.
+- Kết quả ở `~/Library/Caches/orca-tailnet-build/app`, không tự cài.
+
+Dự phòng: workflow "Tailnet build" trên GitHub, bấm chạy tay.
 
 Làm tay: `node private/sync-upstream.mjs v1.4.330`. Chạy với số phiên bản thì bỏ qua hạn 3 ngày, còn bước kiểm vẫn có.
 

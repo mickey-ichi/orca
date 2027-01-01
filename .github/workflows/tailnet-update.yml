@@ -43,7 +43,7 @@ jobs:
           REPORT: ${{ steps.sync.outputs.report }}
         run: |
           git push --force origin HEAD:refs/heads/update
-          { cat "$REPORT"; printf '\n\n---\nBấm **Merge** là đồng ý: bản này được ghép vào `private-tailnet` rồi build. Chưa chắc thì để đó, hôm sau PR này tự lên bản mới hơn.\n'; } > "$RUNNER_TEMP/body.md"
+          { cat "$REPORT"; printf '\n\n---\nBấm **Merge** là đồng ý: bản này được ghép vào `private-tailnet`. Sau đó build trên máy bằng `private/build-local.sh`. Chưa chắc thì để đó, hôm sau PR này tự lên bản mới hơn.\n'; } > "$RUNNER_TEMP/body.md"
           number="$(gh pr list --head update --base private-tailnet --state open --json number --jq '.[0].number // empty')"
           if [ -n "$number" ]; then
             gh pr edit "$number" --title "Orca $TAG" --body-file "$RUNNER_TEMP/body.md"

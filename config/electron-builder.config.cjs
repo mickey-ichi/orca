@@ -403,6 +403,7 @@ module.exports = {
     '!docs{,/**/*}',
     '!mobile{,/**/*}',
     '!native{,/**/*}',
+    '!private{,/**/*}',
     '!skills{,/**/*}',
     '!tests{,/**/*}',
     // Exclude gitignored local screenshot evidence defensively so packaging cannot pick up stray captures.

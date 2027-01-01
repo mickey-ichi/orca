@@ -1,8 +1,9 @@
 // Points every Orca-run service at a name that can never resolve (RFC 6761 `.invalid`).
 // Runs on the checkout just before a build and is never committed, so upstream updates cannot conflict with it.
 //   node private/cut-orca-servers.mjs          rewrite, then check
+//   node private/cut-orca-servers.mjs --packages  after installing: the PostHog library has its own default addresses
 //   node private/cut-orca-servers.mjs --check  only check (also used on built output: --check out)
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const SOURCE_ROOTS = ['src', 'mobile/src', 'mobile/app', 'mobile/web-entry', 'config/electron-builder.config.cjs']
@@ -45,7 +46,40 @@ function* files(path) {
   }
 }
 
+function cutPackages() {
+  const store = 'node_modules/.pnpm'
+  let cut = 0
+  for (const entry of readdirSync(store).filter((name) => /^(posthog-node|@posthog\+)/.test(name))) {
+    for (const parent of readdirSync(join(store, entry, 'node_modules'))) {
+      if (!/posthog/.test(parent)) continue
+      const pending = [join(store, entry, 'node_modules', parent)]
+      while (pending.length > 0) {
+        const dir = pending.pop()
+        for (const item of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, item.name)
+          // Links lead to other packages of the store, which get their own turn.
+          if (item.isDirectory()) pending.push(path)
+          if (!item.isFile() || !/\.(js|cjs|mjs)$/.test(item.name)) continue
+          const before = readFileSync(path, 'utf8')
+          const text = before.replace(/\bposthog\.com\b/g, 'posthog.invalid')
+          if (text === before) continue
+          // pnpm shares this file with its store; replace it here instead of changing it there.
+          unlinkSync(path)
+          writeFileSync(path, text)
+          cut += 1
+        }
+      }
+    }
+  }
+  if (cut === 0) throw new Error('No PostHog address was found in the packages, so the library has moved.')
+  console.log(`PostHog addresses cut in ${cut} package files.`)
+}
+
 const args = process.argv.slice(2)
+if (args.includes('--packages')) {
+  cutPackages()
+  process.exit(0)
+}
 const checkOnly = args.includes('--check')
 const given = args.filter((arg) => !arg.startsWith('--'))
 const roots = given.length > 0 ? given : SOURCE_ROOTS

@@ -1,11 +1,8 @@
 name: Tailnet build
 
-# Builds the Mac app from what a person has put on private-tailnet. Nothing installs it; that stays a choice made on the Mac.
+# A spare way to build, started by hand. The usual build runs on the Mac itself: private/build-local.sh.
 on:
   workflow_dispatch:
-  push:
-    branches: [private-tailnet]
-    paths: ['src/**', 'mobile/**', 'native/**', 'config/**', 'private/*.mjs', 'private/upstream.json', 'package.json', '.github/workflows/tailnet-build.yml']
 
 permissions:
   contents: read
@@ -44,17 +41,20 @@ jobs:
       - name: Cut Orca's servers
         run: node private/cut-orca-servers.mjs
       - run: pnpm install --frozen-lockfile
+      - run: node private/cut-orca-servers.mjs --packages
       - run: pnpm -C mobile install --frozen-lockfile
       - name: Test the Tailscale-only listener
         run: node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts src/main/runtime/rpc/server/tailnet-bind-host.test.ts
       - name: Build the app
-        run: pnpm run build:mac zip --arm64
+        run: pnpm run build:mac dir --arm64
       - name: Check the built app for Orca addresses
         run: node private/cut-orca-servers.mjs --check out
       - name: Collect
         run: |
           mkdir -p "$RUNNER_TEMP/app"
-          find dist -maxdepth 1 -name '*.zip' -exec mv {} "$RUNNER_TEMP/app/" \;
+          codesign --force --deep --preserve-metadata=identifier,entitlements --sign - dist/mac-arm64/Orca.app
+          codesign --verify --deep --strict dist/mac-arm64/Orca.app
+          ditto -c -k --keepParent dist/mac-arm64/Orca.app "$RUNNER_TEMP/app/Orca-${{ steps.version.outputs.tag }}-arm64.zip"
           cd "$RUNNER_TEMP/app" && ls -lh && shasum -a 256 *.zip | tee SHA256.txt
       - uses: actions/upload-artifact@v7
         with:
