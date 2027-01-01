@@ -79,10 +79,10 @@ sign_app() {
 step "Sign" sign_app
 
 mkdir -p "$work/app"
-rm -f "$work"/app/*.zip
+rm -f "$work"/app/*.zip(N)
 zip="$work/app/Orca-$tag-$(git -C "$src" rev-parse --short=8 HEAD)-arm64.zip"
 ditto -c -k --keepParent "$app" "$zip"
 ( cd "$work/app" && shasum -a 256 *.zip | tee SHA256.txt && ls -lh *.zip )
-# The checkout and its packages take most of the space and are made anew each time.
-rm -rf "$src"
+# Keep only the app: the rest is about 9 GB, and a fresh start each time leaves nothing behind from an older release.
+rm -rf "$src" "$work/home" "$work/tmp"
 echo "Done: $zip"
