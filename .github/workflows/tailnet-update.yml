@@ -1,0 +1,68 @@
+name: Tailnet update
+
+# Every day: pick Orca's newest release that is at least 3 days old, check it, and offer it as a pull request.
+# Nothing from the release runs here, and nothing is merged or built until a person merges the pull request.
+on:
+  schedule:
+    - cron: '17 19 * * *' # 02:17 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: tailnet-update
+  cancel-in-progress: false
+
+jobs:
+  offer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: private-tailnet
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - id: sync
+        run: |
+          code=0
+          node private/sync-upstream.mjs || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Offer the update
+        if: steps.sync.outputs.code == '0' && steps.sync.outputs.changed == 'true'
+        env:
+          TAG: ${{ steps.sync.outputs.tag }}
+          REPORT: ${{ steps.sync.outputs.report }}
+        run: |
+          git push --force origin HEAD:refs/heads/update
+          { cat "$REPORT"; printf '\n\n---\nBấm **Merge** là đồng ý: bản này được ghép vào `private-tailnet` rồi build. Chưa chắc thì để đó, hôm sau PR này tự lên bản mới hơn.\n'; } > "$RUNNER_TEMP/body.md"
+          number="$(gh pr list --head update --base private-tailnet --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "Orca $TAG" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head update --base private-tailnet --title "Orca $TAG" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - name: Say why there is no update
+        if: steps.sync.outputs.code != '0'
+        env:
+          TAG: ${{ steps.sync.outputs.tag }}
+          CODE: ${{ steps.sync.outputs.code }}
+          REPORT: ${{ steps.sync.outputs.report }}
+          FILES: ${{ steps.sync.outputs.conflicts }}
+        run: |
+          case "$CODE" in
+            2) title="Orca $TAG cần ghép tay"; printf 'Bản mới và phần mình sửa trùng dòng ở: %s\n' "$FILES" > "$RUNNER_TEMP/body.md" ;;
+            3) title="⛔ Orca $TAG không qua kiểm bảo mật"; cp "$REPORT" "$RUNNER_TEMP/body.md" ;;
+            *) echo "::error::The update check could not finish"; exit 1 ;;
+          esac
+          if [ -z "$(gh issue list --state open --limit 100 --json title --jq '.[].title' | grep -Fx "$title")" ]; then
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi

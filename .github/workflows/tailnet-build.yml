@@ -1,19 +1,11 @@
 name: Tailnet build
 
-# Every day: take Orca's newest release into this branch, cut its servers, build the Mac app.
-# The app is only built here. Nothing installs it; that stays a choice made on the Mac.
+# Builds the Mac app from what a person has put on private-tailnet. Nothing installs it; that stays a choice made on the Mac.
 on:
-  schedule:
-    - cron: '17 19 * * *' # 02:17 in Vietnam
   workflow_dispatch:
-    inputs:
-      build_anyway:
-        description: Build even when there is no new release
-        type: boolean
-        default: true
   push:
     branches: [private-tailnet]
-    paths: ['src/**', 'mobile/**', 'native/**', 'config/**', 'private/*.mjs', 'package.json', '.github/workflows/tailnet-build.yml']
+    paths: ['src/**', 'mobile/**', 'native/**', 'config/**', 'private/*.mjs', 'private/upstream.json', 'package.json', '.github/workflows/tailnet-build.yml']
 
 permissions:
   contents: read
@@ -23,43 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sync:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      issues: write
-    outputs:
-      sha: ${{ steps.head.outputs.sha }}
-      tag: ${{ steps.sync.outputs.tag }}
-      build: ${{ steps.sync.outputs.changed == 'true' || github.event_name == 'push' || inputs.build_anyway == true }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: private-tailnet
-      - id: sync
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node private/sync-upstream.mjs
-      - if: steps.sync.outputs.changed == 'true'
-        run: git push origin HEAD:private-tailnet
-      - id: head
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Say which files need a person
-        if: failure() && steps.sync.outputs.conflicts != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.sync.outputs.tag }}
-          FILES: ${{ steps.sync.outputs.conflicts }}
-        run: |
-          title="Orca $TAG cần ghép tay"
-          if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "Bản mới và phần mình sửa trùng dòng ở: $FILES"
-          fi
-
   mac:
-    needs: sync
-    if: needs.sync.outputs.build == 'true'
     runs-on: macos-15
     timeout-minutes: 120
     env:
@@ -68,13 +24,23 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.sync.outputs.sha }}
           persist-credentials: false
-      - uses: ./.github/actions/setup-pnpm
+      - name: Refuse a version without a passed security check
+        id: version
+        run: |
+          tag="$(python3 -c 'import json; print(json.load(open("private/upstream.json"))["tag"])')"
+          commit="$(python3 -c 'import json; print(json.load(open("private/upstream.json"))["commit"][:12])')"
+          report="private/security/$tag.md"
+          test -f "$report" || { echo "::error::$tag has no security report"; exit 1; }
+          grep -q "bản \`$commit\`" "$report" || { echo "::error::The report is about another commit"; exit 1; }
+          if head -1 "$report" | grep -q 'DỪNG'; then echo "::error::$tag did not pass"; exit 1; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v6
         with:
           node-version-file: package.json
           package-manager-cache: false
+      - name: Install the pinned pnpm
+        run: npm install --global --ignore-scripts=false "$(node -p 'require("./package.json").packageManager.split("+")[0]')"
       - name: Cut Orca's servers
         run: node private/cut-orca-servers.mjs
       - run: pnpm install --frozen-lockfile
@@ -92,7 +58,7 @@ jobs:
           cd "$RUNNER_TEMP/app" && ls -lh && shasum -a 256 *.zip | tee SHA256.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-tailnet-${{ needs.sync.outputs.tag }}
+          name: orca-tailnet-${{ steps.version.outputs.tag }}
           path: ${{ runner.temp }}/app
           if-no-files-found: error
           compression-level: 0

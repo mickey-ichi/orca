@@ -19,9 +19,14 @@ Tắt Tailscale thì không ghép được điện thoại. Sau khi đã ghép, 
 
 ## Lên bản mới
 
-`.github/workflows/tailnet-build.yml` chạy mỗi ngày: lấy bản phát hành mới nhất, ghép vào nhánh, build. Trùng dòng với phần mình sửa thì dừng và mở issue. Có địa chỉ server lạ thì build dừng.
+1. Mỗi ngày `tailnet-update.yml` tìm bản Orca mới nhất **đã ra đủ 3 ngày**.
+2. `check-security.mjs` đọc bản đó mà không chạy gì trong nó: thư viện bị báo mã độc hoặc có lỗ hổng, lệnh chạy lúc cài, địa chỉ mạng mới, file nhị phân, ký tự ẩn, code đọc khoá, nới lỏng bảo vệ.
+3. Có dấu hiệu phải dừng, hoặc trùng dòng với phần mình sửa: mở issue, không ghép.
+4. Còn lại: mở một PR kèm báo cáo. **Bấm Merge mới ghép và build.**
 
-Ghép tay: `node private/sync-upstream.mjs v1.4.330`
+Bản build nằm ở mục Actions trong 14 ngày, không tự cài vào máy. Build từ chối bản không có báo cáo trong `private/security/`.
+
+Làm tay: `node private/sync-upstream.mjs v1.4.330`. Chạy với số phiên bản thì bỏ qua hạn 3 ngày, còn bước kiểm vẫn có.
 
 Sửa lõi thì commit thẳng vào nhánh này, mỗi việc một commit, ít dòng nhất có thể.
 
