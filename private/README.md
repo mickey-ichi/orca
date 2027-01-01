@@ -15,6 +15,43 @@ Nhánh `private-tailnet` là Orca chính thức cộng phần sửa dưới đâ
 
 Không có thông báo đẩy khi app điện thoại đóng. Link tài liệu, tải về của Orca vẫn mở được nếu bấm vào. App vẫn gọi GitHub (danh sách plugin, phiên bản CLI của agent) và dịch vụ AI bạn dùng.
 
+## Màn Workspace
+
+App mở lên là màn Workspace: một trang do máy chủ riêng trên máy này phục vụ ở `http://127.0.0.1:4870`. Code của trang và máy chủ không nằm ở repo này.
+
+- Trang chạy trong khung cách ly: không preload, không `window.api`, không quyền máy ảnh hay thông báo, chỉ mở đúng địa chỉ trên. Link khác mở bằng trình duyệt.
+- App chỉ nạp trang khi `/api/hello` trả lời đúng là Workspace. Cổng bị chương trình khác giữ thì app nói rõ, không nạp.
+- Máy chủ chưa chạy thì app bật theo `~/Library/Application Support/Workspace/launch.json`, và tắt khi thoát. Máy chủ đã chạy sẵn thì app dùng luôn và không tắt.
+- Trang sang agent bằng link `workspace-app://agent?worktree=…&pane=…`. App chặn link này lại và chỉ nhận đúng dạng đó.
+- Phím của Orca vẫn chạy khi con trỏ ở trong trang, trừ ⌘B và ⌘L: hai phím đó đóng mở cột của trang.
+
+Code mới nằm ở `src/main/workspace-home/`, `src/renderer/src/workspace-home/`, `src/shared/private-build/workspace-home.ts`. File lõi đã đụng, mỗi file vài dòng:
+
+| File lõi | Sửa gì |
+|---|---|
+| `src/shared/ui-chrome/top-level-view.ts`, `ui-chrome-types.ts` | Thêm màn `workspace-home` |
+| `src/shared/rpc-contract/client-ui/client-ui-params.ts` | Nhận tên màn mới |
+| `src/main/window/security/main-window-webview-security.ts` | Cho đúng một khung Workspace vào, khoá nó lại |
+| `src/main/window/window-title-status.ts` | Tên cửa sổ là Workspace |
+| `src/renderer/src/app-shell/AppWorkspaceShell.tsx` | Chỗ đặt màn |
+| `app-shell/chrome/TitlebarLeftControls.tsx` | Tên app trên thanh tiêu đề |
+| `app-shell/chrome/titlebar-worktree-history-controls.ts` | Nút lùi, tới tính cả màn mới |
+| `components/app-rail/AppRail.tsx`, `AppRailButton.tsx` | Nút trên cùng, mục thứ hai tên "Agents" |
+| `components/app-rail/app-rail-layout.ts`, `app-rail-navigation.ts` | Ẩn danh sách bên trái, đánh dấu đúng nút |
+| `lib/workspace/activation/worktree-nav-view-history-replay.ts` | Lùi, tới mở lại được màn |
+| `store/slices/right-sidebar/right-sidebar-visibility.ts` | Ẩn cột phải |
+| `store/slices/ui/ui-slice-contract-core.ts`, `ui-slice-view-actions.ts` | Mở, đóng màn |
+| `store/slices/ui/ui-slice-hydration-actions.ts` | Mở app là vào màn này |
+| `store/slices/ui/workspace-navigation-history.ts` | Ghi màn vào lịch sử |
+
+Ghép bản mới mà trùng dòng thì giữ bản của Orca rồi đặt lại mấy dòng trên. Chạy `src/main/workspace-home` và `src/main/window` trong bộ test là biết còn đủ không.
+
+## Tên và icon
+
+`private/name-the-app.sh` chạy sau khi đóng gói: tên hiện là Workspace, icon lấy từ `private/icon/`. Mã app (`com.stablyai.orca`), tên bên trong, file chạy, thư mục dữ liệu và lệnh `orca` giữ nguyên, nên dữ liệu cũ còn nguyên và plugin, CLI vẫn tìm thấy app.
+
+App ký tại máy, mỗi lần build là một chữ ký mới, nên macOS có thể hỏi lại quyền Accessibility, Screen Recording hay thư mục.
+
 Tắt Tailscale thì không ghép được điện thoại. Sau khi đã ghép, cổng này không nhận `127.0.0.1` nữa.
 
 ## Lên bản mới
