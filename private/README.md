@@ -22,6 +22,7 @@ App mở lên là màn Workspace: một trang do máy chủ riêng trên máy n�
 - Trang chạy trong khung cách ly: không preload, không `window.api`, không quyền máy ảnh hay thông báo, chỉ mở đúng địa chỉ trên. Link khác mở bằng trình duyệt.
 - App chỉ nạp trang khi `/api/hello` trả lời đúng là Workspace. Cổng bị chương trình khác giữ thì app nói rõ, không nạp.
 - Máy chủ chưa chạy thì app bật theo `~/Library/Application Support/Workspace/launch.json`, và tắt khi thoát. Máy chủ đã chạy sẵn thì app dùng luôn và không tắt.
+- Mỗi lần bật máy chủ, app tạo một mã gửi mới, đưa qua stdin và tự gắn vào yêu cầu `/api/` của đúng khung này. Mã không nằm trong file, biến môi trường, lệnh chạy hay trang. Máy chủ app không tự bật thì không có mã, nên chỉ xem được.
 - Trang sang agent bằng link `workspace-app://agent?worktree=…&pane=…`. App chặn link này lại và chỉ nhận đúng dạng đó.
 - Phím của Orca vẫn chạy khi con trỏ ở trong trang, trừ ⌘B và ⌘L: hai phím đó đóng mở cột của trang.
 

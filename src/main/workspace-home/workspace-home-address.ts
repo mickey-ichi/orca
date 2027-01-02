@@ -1,6 +1,8 @@
 import { chatPaneKeySessionId } from '#shared/agent-session/view/chat-pane-address'
 
 export const WORKSPACE_ORIGIN = 'http://127.0.0.1:4870'
+/** Carries the send key. Added here in main, so neither the page nor another browser ever holds it. */
+export const WORKSPACE_KEY_HEADER = 'x-workspace-key'
 /** `app=1` tells the page it runs inside the app, so an agent opens here and not as a page. */
 export const WORKSPACE_START_URL = `${WORKSPACE_ORIGIN}/?app=1`
 

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { ChildProcess } from 'node:child_process'
 
 /** Written by the Workspace server itself each time it starts, so the app needs no path of its own. */
@@ -26,6 +27,7 @@ export class WorkspaceServer {
   private child: ChildProcess | null = null
   private starting: Promise<WorkspaceServerAnswer> | null = null
   private stopped = false
+  private key: string | null = null
 
   constructor(private readonly deps: WorkspaceServerDeps) {}
 
@@ -36,8 +38,14 @@ export class WorkspaceServer {
     return this.starting
   }
 
+  /** Lets our page send. Only for a server we started: one that already ran never got a key. */
+  sendKey(): string | null {
+    return this.key
+  }
+
   stop(): void {
     this.stopped = true
+    this.key = null
     this.child?.kill()
     this.child = null
   }
@@ -62,6 +70,11 @@ export class WorkspaceServer {
   private async launch(launch: WorkspaceLaunch): Promise<WorkspaceServerAnswer> {
     const child = this.deps.spawn(launch)
     this.child = child
+    // A new key for every start, over the pipe only: arguments, variables and files can be read by other programs.
+    const key = randomBytes(32).toString('base64url')
+    this.key = key
+    child.stdin?.on('error', () => {})
+    child.stdin?.write(`${key}\n`)
     const run = { ended: false, ready: false, said: '' }
     const end = (why: string): void => {
       if (run.ended) {
@@ -72,6 +85,7 @@ export class WorkspaceServer {
       const current = this.child === child
       if (current) {
         this.child = null
+        this.key = null
       }
       if (current && run.ready && !this.stopped) {
         this.deps.onLost()

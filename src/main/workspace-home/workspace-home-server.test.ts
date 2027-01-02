@@ -6,7 +6,11 @@ import { WorkspaceServer, type WorkspaceLaunch, type WorkspaceProbe } from './wo
 const LAUNCH = { node: '/bin/node', main: '/code/main.ts' }
 
 function setup(probes: WorkspaceProbe[], launch: WorkspaceLaunch | null = LAUNCH) {
-  const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter(), kill: vi.fn() })
+  const child = Object.assign(new EventEmitter(), {
+    stderr: new EventEmitter(),
+    stdin: Object.assign(new EventEmitter(), { write: vi.fn() }),
+    kill: vi.fn()
+  })
   const spawn = vi.fn(() => child as unknown as ChildProcess)
   const onLost = vi.fn()
   const server = new WorkspaceServer({
@@ -64,6 +68,28 @@ describe('WorkspaceServer', () => {
       detail: 'bad config'
     })
     expect(onLost).not.toHaveBeenCalled()
+  })
+
+  it('gives each server it starts a new key over the pipe, and drops it with the server', async () => {
+    const { server, child, spawn } = setup(['nothing', 'workspace', 'nothing', 'workspace'])
+    expect(server.sendKey()).toBeNull()
+    await server.ensure()
+    const first = server.sendKey()
+    expect(first).toMatch(/^[\w-]{43}$/)
+    expect(child.stdin.write).toHaveBeenCalledWith(`${first}\n`)
+    expect(JSON.stringify(spawn.mock.calls)).not.toContain(first)
+    child.emit('exit', 1)
+    expect(server.sendKey()).toBeNull()
+    await server.ensure()
+    expect(server.sendKey()).not.toBe(first)
+    server.stop()
+    expect(server.sendKey()).toBeNull()
+  })
+
+  it('has no key for a server it did not start', async () => {
+    const { server } = setup(['workspace'])
+    await server.ensure()
+    expect(server.sendKey()).toBeNull()
   })
 
   it('tells once when a running server is lost', async () => {

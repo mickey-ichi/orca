@@ -87,6 +87,7 @@ app.once('will-quit', () => server.stop())
 
 export const workspaceServer = {
   ensure: () => server.ensure(),
+  sendKey: () => server.sendKey(),
   onLost(listener: () => void): () => void {
     lostListeners.add(listener)
     return () => lostListeners.delete(listener)

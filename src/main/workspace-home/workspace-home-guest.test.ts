@@ -6,11 +6,12 @@ const mocks = vi.hoisted(() => ({
   openExternal: vi.fn(async () => {}),
   openRoute: vi.fn(async () => {}),
   ensure: vi.fn(),
+  sendKey: vi.fn((): string | null => null),
   session: {
     setPermissionRequestHandler: vi.fn(),
     setPermissionCheckHandler: vi.fn(),
     on: vi.fn(),
-    webRequest: { onBeforeRequest: vi.fn() }
+    webRequest: { onBeforeRequest: vi.fn(), onBeforeSendHeaders: vi.fn() }
   }
 }))
 
@@ -19,7 +20,7 @@ vi.mock('electron', () => ({
   shell: { openExternal: mocks.openExternal }
 }))
 vi.mock('./workspace-home-process', () => ({
-  workspaceServer: { ensure: mocks.ensure, onLost: () => () => {} }
+  workspaceServer: { ensure: mocks.ensure, sendKey: mocks.sendKey, onLost: () => () => {} }
 }))
 vi.mock('./workspace-home-shortcuts', () => ({ forwardWorkspaceHomeShortcuts: () => () => {} }))
 vi.mock('../ipc/notifications/notification-click-route', () => ({
@@ -32,6 +33,7 @@ import { admitWorkspaceHome, attachWorkspaceHome } from './workspace-home-guest'
 // The session is locked once, on the first guest.
 admit()
 const lockedRequestHandler = mocks.session.webRequest.onBeforeRequest.mock.calls[0][0]
+const addHeaders = mocks.session.webRequest.onBeforeSendHeaders.mock.calls[0][0]
 
 const START = 'http://127.0.0.1:4870/?app=1'
 
@@ -104,6 +106,24 @@ describe('Workspace guest', () => {
     expect(allowed('http://127.0.0.1:48700/app.js')).toBe(false)
     expect(allowed('https://example.com/x')).toBe(false)
     expect(allowed('file:///etc/passwd')).toBe(false)
+  })
+
+  it('adds the send key to calls of the Workspace server only, and none when there is no key', () => {
+    const sent = (url: string) => {
+      const answer = vi.fn()
+      addHeaders({ url, requestHeaders: { Accept: '*/*' } }, answer)
+      return answer.mock.calls[0][0].requestHeaders
+    }
+    mocks.sendKey.mockReturnValue('secret')
+    expect(sent('http://127.0.0.1:4870/api/reply')).toEqual({
+      Accept: '*/*',
+      'x-workspace-key': 'secret'
+    })
+    expect(sent('http://127.0.0.1:4870/app.js')).toEqual({ Accept: '*/*' })
+    expect(sent('http://127.0.0.1:48700/api/reply')).toEqual({ Accept: '*/*' })
+    expect(sent('https://example.com/api/reply')).toEqual({ Accept: '*/*' })
+    mocks.sendKey.mockReturnValue(null)
+    expect(sent('http://127.0.0.1:4870/api/reply')).toEqual({ Accept: '*/*' })
   })
 
   it('loads Workspace, and after a failure returns to the page that was open', async () => {

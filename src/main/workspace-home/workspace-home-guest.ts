@@ -11,7 +11,12 @@ import {
   openNotificationClickRoute,
   resolveNotificationClickRoute
 } from '../ipc/notifications/notification-click-route'
-import { readWorkspaceLink, WORKSPACE_ORIGIN, WORKSPACE_START_URL } from './workspace-home-address'
+import {
+  readWorkspaceLink,
+  WORKSPACE_KEY_HEADER,
+  WORKSPACE_ORIGIN,
+  WORKSPACE_START_URL
+} from './workspace-home-address'
 import { workspaceServer } from './workspace-home-process'
 import { problemPage, startingPage } from './workspace-home-status-page'
 import { forwardWorkspaceHomeShortcuts } from './workspace-home-shortcuts'
@@ -35,6 +40,16 @@ function lockSession(session: Session): void {
       cancel: !details.url.startsWith(`${WORKSPACE_ORIGIN}/`) && !details.url.startsWith('data:')
     })
   )
+  session.webRequest.onBeforeSendHeaders((details, answer) => {
+    const key = workspaceServer.sendKey()
+    const isCall = details.url.startsWith(`${WORKSPACE_ORIGIN}/api/`)
+    answer({
+      requestHeaders:
+        key && isCall
+          ? { ...details.requestHeaders, [WORKSPACE_KEY_HEADER]: key }
+          : details.requestHeaders
+    })
+  })
 }
 
 /** `will-attach-webview`: true when this guest is ours, whether it was let in or refused. */
