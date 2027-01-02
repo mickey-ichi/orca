@@ -25,6 +25,8 @@ App mở lên là màn Workspace: một trang do máy chủ riêng trên máy n�
 - Trang sang agent bằng link `workspace-app://agent?worktree=…&pane=…`. App chặn link này lại và chỉ nhận đúng dạng đó.
 - Phím của Orca vẫn chạy khi con trỏ ở trong trang, trừ ⌘B và ⌘L: hai phím đó đóng mở cột của trang.
 
+Mọi thứ mình thêm vào giao diện mang ký hiệu ✦ màu tím (`OursMark.tsx`): nút trên thanh bên trái, và nhãn "✦ Mình thêm" ở tiêu đề màn. Thêm màn mới thì gắn ký hiệu này.
+
 Code mới nằm ở `src/main/workspace-home/`, `src/renderer/src/workspace-home/`, `src/shared/private-build/workspace-home.ts`. File lõi đã đụng, mỗi file vài dòng:
 
 | File lõi | Sửa gì |
